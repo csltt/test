@@ -1,1 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>2D Graph - Interactive Points</title>
+  <style>
+    body { font-family: sans-serif; display: flex; flex-direction: column; align-items: center; margin: 24px; color: #222; }
+    h2 { margin-bottom: 4px; }
+    p { margin-top: 0; color: #555; }
+    .graph-wrap { position: relative; width: 600px; }
+    canvas { border: 1px solid #ccc; background: #fff; display: block; }
+    .point-btn {
+      position: absolute; width: 16px; height: 16px; margin: -8px 0 0 -8px;
+      border: 2px solid #fff; border-radius: 50%; background: #d32f2f;
+      cursor: pointer; padding: 0; box-shadow: 0 1px 3px rgba(0,0,0,.35);
+    }
+    .point-btn:hover, .point-btn:focus { transform: scale(1.2); outline: 2px solid #1976d2; outline-offset: 2px; }
+    .point-btn[aria-pressed="true"] { background: #1976d2; }
+    .info {
+      display: none; position: absolute; min-width: 180px; padding: 10px 12px;
+      background: #fff; border: 1px solid #bbb; border-radius: 6px;
+      box-shadow: 0 4px 12px rgba(0,0,0,.15); font-size: 14px; line-height: 1.4; z-index: 10;
+    }
+    .info.show { display: block; }
+    .info strong { display: block; margin-bottom: 4px; }
+    .info .row { margin: 2px 0; }
+    .info button { margin-top: 8px; font-size: 12px; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <h2>2D Graph with 5 Random Points</h2>
+  <p>Click a point to view its info.</p>
+  <div class="graph-wrap" id="wrap">
+    <canvas id="graph" width="600" height="400"></canvas>
+    <div id="info" class="info" aria-live="polite"></div>
+  </div>
 
+  <script>
+    const canvas = document.getElementById('graph');
+    const ctx = canvas.getContext('2d');
+    const wrap = document.getElementById('wrap');
+    const info = document.getElementById('info');
+    const W = canvas.width;
+    const H = canvas.height;
+    const pad = 50;
+    const xMin = 0, xMax = 100, yMin = 0, yMax = 100;
+
+    const toX = (x) => pad + (x - xMin) / (xMax - xMin) * (W - 2 * pad);
+    const toY = (y) => H - pad - (y - yMin) / (yMax - yMin) * (H - 2 * pad);
+
+    function drawGraph() {
+      ctx.clearRect(0, 0, W, H);
+
+      // Grid
+      ctx.strokeStyle = '#e0e0e0';
+      ctx.lineWidth = 1;
+      ctx.fillStyle = '#555';
+      ctx.font = '12px sans-serif';
+      for (let v = 0; v <= 100; v += 20) {
+        const px = toX(v);
+        const py = toY(v);
+        ctx.beginPath();
+        ctx.moveTo(px, pad);
+        ctx.lineTo(px, H - pad);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(pad, py);
+        ctx.lineTo(W - pad, py);
+        ctx.stroke();
+
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        ctx.fillText(String(v), px, H - pad + 6);
+
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(String(v), pad - 8, py);
+      }
+
+      // Axes
+      ctx.strokeStyle = '#333';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(pad, pad);
+      ctx.lineTo(pad, H - pad);
+      ctx.lineTo(W - pad, H - pad);
+      ctx.stroke();
+
+      // Labels
+      ctx.fillStyle = '#000';
+      ctx.font = '13px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      ctx.fillText('X', W / 2, H - 18);
+      ctx.save();
+      ctx.translate(15, H / 2);
+      ctx.rotate(-Math.PI / 2);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'bottom';
+      ctx.fillText('Y', 0, 0);
+      ctx.restore();
+    }
+
+    function makePoints() {
+      return Array.from({ length: 5 }, (_, i) => ({
+        id: i + 1,
+        name: `P${i + 1}`,
+        x: Math.round(Math.random() * 100),
+        y: Math.round(Math.random() * 100)
+      }));
+    }
+
+    const points = makePoints();
+    let activeBtn = null;
+
+    function hideInfo() {
+      info.classList.remove('show');
+      info.innerHTML = '';
+      if (activeBtn) {
+        activeBtn.setAttribute('aria-pressed', 'false');
+        activeBtn = null;
+      }
+    }
+
+    function showInfo(point, btn) {
+      if (activeBtn === btn && info.classList.contains('show')) {
+        hideInfo();
+        return;
+      }
+      if (activeBtn) activeBtn.setAttribute('aria-pressed', 'false');
+      activeBtn = btn;
+      btn.setAttribute('aria-pressed', 'true');
+
+      info.innerHTML = `
+        <strong>${point.name} Details</strong>
+        <div class="row">X coordinate: ${point.x}</div>
+        <div class="row">Y coordinate: ${point.y}</div>
+        <div class="row">Position: (${point.x}, ${point.y})</div>
+        <button type="button" id="close-info">Close</button>
+      `;
+
+      const px = toX(point.x);
+      const py = toY(point.y);
+      const left = Math.min(px + 12, W - 210);
+      const top = Math.max(py - 10, 10);
+      info.style.left = left + 'px';
+      info.style.top = top + 'px';
+      info.classList.add('show');
+
+      info.querySelector('#close-info').addEventListener('click', () => {
+        const btnToFocus = activeBtn;
+        hideInfo();
+        if (btnToFocus) btnToFocus.focus();
+      });
+    }
+
+    function renderPoints() {
+      points.forEach((point) => {
+        const btn = document.createElement('button');
+        btn.className = 'point-btn';
+        btn.type = 'button';
+        btn.title = `${point.name} (${point.x}, ${point.y})`;
+        btn.setAttribute('aria-label', `Point ${point.name}, x ${point.x}, y ${point.y}`);
+        btn.setAttribute('aria-pressed', 'false');
+        btn.style.left = toX(point.x) + 'px';
+        btn.style.top = toY(point.y) + 'px';
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          showInfo(point, btn);
+        });
+        wrap.appendChild(btn);
+      });
+    }
+
+    drawGraph();
+    renderPoints();
+
+    document.addEventListener('click', (e) => {
+      if (!info.classList.contains('show')) return;
+      if (info.contains(e.target)) return;
+      if (e.target.classList && e.target.classList.contains('point-btn')) return;
+      hideInfo();
+    });
+  </script>
+</body>
+</html>
